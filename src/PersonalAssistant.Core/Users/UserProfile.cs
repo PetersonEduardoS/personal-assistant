@@ -35,6 +35,9 @@ public sealed class UserProfile
     /// <summary>Daily brief time in Dublin. Null disables automatic briefs for this user.</summary>
     public TimeOnly? MorningBriefTime { get; set; }
 
+    /// <summary>Private JSON file with the work recipes to study; one of them closes each morning brief.</summary>
+    public string? RecipesFilePath { get; set; }
+
     /// <summary>Private structured routine. When set, computes the brief time instead of MorningBriefTime.</summary>
     public string? MorningBriefRoutineFilePath { get; set; }
 }

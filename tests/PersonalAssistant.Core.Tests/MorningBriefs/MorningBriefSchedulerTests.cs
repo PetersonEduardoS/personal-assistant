@@ -2,6 +2,7 @@ using PersonalAssistant.Core.Appointments;
 using PersonalAssistant.Core.Conversations;
 using PersonalAssistant.Core.Messaging;
 using PersonalAssistant.Core.MorningBriefs;
+using PersonalAssistant.Core.Tests.Recipes;
 using PersonalAssistant.Core.Tests.Messaging;
 using PersonalAssistant.Core.Users;
 using PersonalAssistant.Core.WorkSchedules;
@@ -222,7 +223,7 @@ public class MorningBriefSchedulerTests
         }
         public MorningBriefScheduler CreateScheduler() => new(
             new MorningBriefWriter(Assistant, new FakeUserContextProvider(), new FakeDeadlineProvider(), Appointments,
-                new FakeEmailInbox(), new FixedTimeProvider(Now), new FakeShoppingListStore()), new Schedules(), Store,
+                new FakeEmailInbox(), new FixedTimeProvider(Now), new FakeShoppingListStore(), new FakeRecipeSource()), new Schedules(), Store,
             Conversations, Sender, new FixedTimeProvider(Now), TimeZoneInfo.FindSystemTimeZoneById("Europe/Dublin"), new Routines(Routine),
             new MorningBriefDelivery(Store, Sender, Conversations, new MorningBriefDeliveryGate()), Appointments, Preferences);
     }

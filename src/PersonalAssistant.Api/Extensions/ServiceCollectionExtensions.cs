@@ -11,6 +11,7 @@ using PersonalAssistant.Core.Emails;
 using PersonalAssistant.Core.Media;
 using PersonalAssistant.Core.Messaging;
 using PersonalAssistant.Core.MorningBriefs;
+using PersonalAssistant.Core.Recipes;
 using PersonalAssistant.Core.Notes;
 using PersonalAssistant.Core.Shopping;
 using PersonalAssistant.Core.Users;
@@ -73,6 +74,7 @@ public static class ServiceCollectionExtensions
             serviceProvider.GetRequiredService<FileUserContextProvider>(),
             serviceProvider.GetRequiredService<INoteStore>()));
         services.AddSingleton<IMorningBriefRoutineProvider, FileMorningBriefRoutineProvider>();
+        services.AddSingleton<IRecipeSource, JsonFileRecipeSource>();
         services.AddSingleton<WebhookPayloadParser>();
         services.AddSingleton<IIncomingMessageQueue, InMemoryIncomingMessageQueue>();
 

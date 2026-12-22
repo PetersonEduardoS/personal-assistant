@@ -3,6 +3,8 @@ using PersonalAssistant.Core.Assistant;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
 using PersonalAssistant.Core.MorningBriefs;
+using PersonalAssistant.Core.Recipes;
+using PersonalAssistant.Core.Tests.Recipes;
 using PersonalAssistant.Core.Tests.Messaging;
 using PersonalAssistant.Core.Users;
 using PersonalAssistant.Core.WorkSchedules;
@@ -235,6 +237,28 @@ public class MorningBriefWriterTests
         Assert.DoesNotContain(MorningBriefWriter.UnknownShiftsLine, instruction);
     }
 
+    [Fact]
+    public async Task WriteAsync_ReturnsOnlyTheAssistantReply_WhenTheUserHasNoRecipes()
+    {
+        var brief = await CreateWriter(new FakeAssistantClient("Bom dia!"))
+            .WriteAsync(Eduardo, Friday, WorkSchedule.WithShifts([]));
+
+        Assert.Equal("Bom dia!", brief);
+    }
+
+    [Fact]
+    public async Task WriteAsync_AppendsTheRecipeOfTheDay_WithoutSendingItToTheAssistant()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!\n");
+        var recipe = DailyRecipeTests.Recipe("Cherry Sour");
+
+        var brief = await CreateWriter(assistant, recipes: new FakeRecipeSource(recipe))
+            .WriteAsync(Eduardo, Friday, WorkSchedule.WithShifts([]));
+
+        Assert.Equal("Bom dia!\n\n" + DailyRecipe.Format(recipe), brief);
+        Assert.DoesNotContain("Cherry Sour", SingleInstruction(assistant));
+    }
+
     private static string SingleInstruction(FakeAssistantClient assistant)
     {
         var request = Assert.Single(assistant.ReceivedRequests);
@@ -367,7 +391,8 @@ public class MorningBriefWriterTests
         FakeDeadlineProvider? deadlines = null,
         FakeAppointmentStore? appointments = null,
         FakeEmailInbox? emails = null,
-        FakeShoppingListStore? shopping = null) =>
+        FakeShoppingListStore? shopping = null,
+        FakeRecipeSource? recipes = null) =>
         new(
             assistant,
             new FakeUserContextProvider(userContext),
@@ -375,5 +400,6 @@ public class MorningBriefWriterTests
             appointments ?? new FakeAppointmentStore(),
             emails ?? new FakeEmailInbox(),
             new FixedTimeProvider(BriefTime),
-            shopping ?? new FakeShoppingListStore());
+            shopping ?? new FakeShoppingListStore(),
+            recipes ?? new FakeRecipeSource());
 }

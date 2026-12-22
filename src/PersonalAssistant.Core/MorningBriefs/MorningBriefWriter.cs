@@ -4,6 +4,7 @@ using PersonalAssistant.Core.Appointments;
 using PersonalAssistant.Core.Assistant;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
+using PersonalAssistant.Core.Recipes;
 using PersonalAssistant.Core.Shopping;
 using PersonalAssistant.Core.Users;
 using PersonalAssistant.Core.WorkSchedules;
@@ -13,7 +14,8 @@ namespace PersonalAssistant.Core.MorningBriefs;
 /// <summary>
 /// Asks the assistant to write the brief for one user and one day: weather, agenda, free time,
 /// appointments saved from the chat, the best time to train, reminders, college deadlines,
-/// important emails and a short tip.
+/// important emails and a short tip. The recipe of the day is added by the code after the reply,
+/// so the assistant can never change its amounts.
 /// </summary>
 public sealed class MorningBriefWriter(
     IAssistantClient assistantClient,
@@ -22,7 +24,8 @@ public sealed class MorningBriefWriter(
     IAppointmentStore appointmentStore,
     IEmailInbox emailInbox,
     TimeProvider clock,
-    IShoppingListStore shoppingList)
+    IShoppingListStore shoppingList,
+    IRecipeSource recipeSource)
 {
     public static readonly TimeSpan EmailWindow = TimeSpan.FromHours(24);
 
@@ -72,7 +75,10 @@ public sealed class MorningBriefWriter(
             [new ConversationTurn(ConversationRole.User, instruction)],
             userContext);
 
-        return await assistantClient.GetReplyAsync(request, cancellationToken);
+        var reply = await assistantClient.GetReplyAsync(request, cancellationToken);
+        var recipe = DailyRecipe.Pick(await recipeSource.GetAllAsync(user, cancellationToken), date);
+
+        return recipe is null ? reply : $"{reply.TrimEnd()}\n\n{DailyRecipe.Format(recipe)}";
     }
 
     /// <summary>
