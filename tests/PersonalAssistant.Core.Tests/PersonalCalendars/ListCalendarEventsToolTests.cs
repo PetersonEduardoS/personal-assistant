@@ -50,5 +50,5 @@ public class ListCalendarEventsToolTests
             new FixedTimeProvider(DateTimeOffset.Parse("2026-11-06T10:00:00Z")),
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Dublin"), new FakeNoteStore(), new FakeEmailInbox(),
             new FakeMorningBriefPreferenceStore(), new FakeShoppingListStore(), TestHousehold.Notifier(),
-            new FakeReceiptStore(), calendar).CreateFor(user);
+            new FakeReceiptStore(), calendar, new FakeExpenseStore()).CreateFor(user);
 }

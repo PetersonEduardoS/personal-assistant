@@ -47,6 +47,9 @@ public sealed class UserProfile
     /// </summary>
     public string[] PersonalCalendarUrls { get; set; } = [];
 
+    /// <summary>Lets the user note what they spend in the chat and ask for totals. Only they see it.</summary>
+    public bool TrackExpenses { get; set; }
+
     /// <summary>Private JSON file with the work recipes to study; one of them closes each morning brief.</summary>
     public string? RecipesFilePath { get; set; }
 

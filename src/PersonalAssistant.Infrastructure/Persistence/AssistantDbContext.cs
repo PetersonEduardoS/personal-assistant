@@ -16,6 +16,8 @@ public sealed class AssistantDbContext(DbContextOptions<AssistantDbContext> opti
 
     public DbSet<ReceiptEntry> Receipts => Set<ReceiptEntry>();
 
+    public DbSet<ExpenseEntry> Expenses => Set<ExpenseEntry>();
+
     public DbSet<MorningBriefPreferenceEntry> MorningBriefPreferences => Set<MorningBriefPreferenceEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -62,6 +64,20 @@ public sealed class AssistantDbContext(DbContextOptions<AssistantDbContext> opti
                 .IsRequired();
 
             entity.HasIndex(note => note.PhoneNumber);
+        });
+
+        modelBuilder.Entity<ExpenseEntry>(entity =>
+        {
+            entity.ToTable("Expenses");
+            entity.HasKey(expense => expense.Id);
+
+            entity.Property(expense => expense.PhoneNumber).HasMaxLength(32).IsRequired();
+            entity.Property(expense => expense.Description)
+                .HasMaxLength(PersonalAssistant.Core.Expenses.Expense.MaxDescriptionLength)
+                .IsRequired();
+            entity.Property(expense => expense.Category).HasMaxLength(32).IsRequired();
+
+            entity.HasIndex(expense => new { expense.PhoneNumber, expense.Date });
         });
 
         modelBuilder.Entity<ReceiptEntry>(entity =>

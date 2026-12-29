@@ -201,6 +201,10 @@ Set `Users__0__PersonalCalendarUrls__0` (`__1`, `__2`... for more calendars) to 
 calendar with **Public Calendar** turned on. The link is a secret: anyone who has it can read that calendar.
 The assistant only reads it. Events go into both briefs and can be asked about in the chat.
 
+### Expenses
+
+Set `Users__0__TrackExpenses` to `true` so the user can note what they spend in the chat, in euros, and ask for totals.
+
 ### Routine-based timing
 
 As an alternative to a fixed time, set `Users__0__MorningBriefRoutineFilePath`

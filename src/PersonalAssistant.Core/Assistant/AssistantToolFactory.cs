@@ -1,6 +1,7 @@
 using PersonalAssistant.Core.Appointments;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
+using PersonalAssistant.Core.Expenses;
 using PersonalAssistant.Core.MorningBriefs;
 using PersonalAssistant.Core.Notes;
 using PersonalAssistant.Core.PersonalCalendars;
@@ -26,7 +27,8 @@ public sealed class AssistantToolFactory(
     IShoppingListStore shopping,
     HouseholdNotifier household,
     IReceiptStore receipts,
-    IPersonalCalendarProvider personalCalendars)
+    IPersonalCalendarProvider personalCalendars,
+    IExpenseStore expenses)
 {
     public IReadOnlyList<IAssistantTool> CreateFor(UserProfile user)
     {
@@ -54,6 +56,13 @@ public sealed class AssistantToolFactory(
         if (user.PersonalCalendarUrls.Length > 0)
         {
             tools.Add(new ListCalendarEventsTool(personalCalendars, user, clock, timeZone));
+        }
+
+        if (user.TrackExpenses)
+        {
+            tools.Add(new AddExpenseTool(expenses, user.PhoneNumber, clock, timeZone));
+            tools.Add(new ListExpensesTool(expenses, user.PhoneNumber, clock, timeZone));
+            tools.Add(new DeleteExpenseTool(expenses, user.PhoneNumber));
         }
 
         // Only people who share a household get the shopping list.

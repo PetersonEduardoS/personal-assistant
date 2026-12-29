@@ -144,6 +144,34 @@ internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     public override DateTimeOffset GetUtcNow() => now;
 }
 
+internal sealed class FakeExpenseStore : PersonalAssistant.Core.Expenses.IExpenseStore
+{
+    private long _nextId = 1;
+
+    public List<PersonalAssistant.Core.Expenses.Expense> Expenses { get; } = [];
+
+    public Task<PersonalAssistant.Core.Expenses.Expense> AddAsync(
+        string phoneNumber, DateOnly date, decimal amount, string description, string category,
+        CancellationToken cancellationToken = default)
+    {
+        Expenses.Add(new(_nextId++, date, amount, description, category));
+        return Task.FromResult(Expenses[^1]);
+    }
+
+    public Task<IReadOnlyList<PersonalAssistant.Core.Expenses.Expense>> ListAsync(
+        string phoneNumber, DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PersonalAssistant.Core.Expenses.Expense>>(
+            Expenses.Where(item => item.Date >= fromDate && item.Date <= toDate).OrderBy(item => item.Date).ToList());
+
+    public Task<PersonalAssistant.Core.Expenses.Expense?> DeleteAsync(
+        string phoneNumber, long expenseId, CancellationToken cancellationToken = default)
+    {
+        var expense = Expenses.SingleOrDefault(item => item.Id == expenseId);
+        if (expense is not null) Expenses.Remove(expense);
+        return Task.FromResult(expense);
+    }
+}
+
 internal sealed class FakePersonalCalendar(params PersonalAssistant.Core.PersonalCalendars.PersonalEvent[] events)
     : PersonalAssistant.Core.PersonalCalendars.IPersonalCalendarProvider
 {

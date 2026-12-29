@@ -8,6 +8,7 @@ using PersonalAssistant.Core.Assistant;
 using PersonalAssistant.Core.Conversations;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
+using PersonalAssistant.Core.Expenses;
 using PersonalAssistant.Core.Media;
 using PersonalAssistant.Core.Messaging;
 using PersonalAssistant.Core.MorningBriefs;
@@ -56,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMorningBriefPreferenceStore, EfMorningBriefPreferenceStore>();
         services.AddScoped<IShoppingListStore, EfShoppingListStore>();
         services.AddScoped<IReceiptStore, EfReceiptStore>();
+        services.AddScoped<IExpenseStore, EfExpenseStore>();
         services.AddTransient<AssistantToolFactory>();
         services.AddTransient<HouseholdNotifier>();
         services.AddSingleton<IEmailInbox, ImapEmailInbox>();

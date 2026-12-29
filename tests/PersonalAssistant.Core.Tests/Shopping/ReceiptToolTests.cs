@@ -135,7 +135,7 @@ public class ReceiptToolTests
     private AssistantToolFactory CreateFactory() => new(
         new FakeAppointmentStore(), new FakeWorkScheduleProvider(), new FakeDeadlineProvider(),
         new FixedTimeProvider(Now), TimeZoneInfo.FindSystemTimeZoneById("Europe/Dublin"), new FakeNoteStore(),
-        new FakeEmailInbox(), new FakeMorningBriefPreferenceStore(), _shopping, TestHousehold.Notifier(), _receipts, new FakePersonalCalendar());
+        new FakeEmailInbox(), new FakeMorningBriefPreferenceStore(), _shopping, TestHousehold.Notifier(), _receipts, new FakePersonalCalendar(), new FakeExpenseStore());
 
     private async Task<string> Run(string input)
     {
