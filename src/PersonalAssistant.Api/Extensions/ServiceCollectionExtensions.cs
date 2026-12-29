@@ -11,6 +11,7 @@ using PersonalAssistant.Core.Emails;
 using PersonalAssistant.Core.Media;
 using PersonalAssistant.Core.Messaging;
 using PersonalAssistant.Core.MorningBriefs;
+using PersonalAssistant.Core.PersonalCalendars;
 using PersonalAssistant.Core.Recipes;
 using PersonalAssistant.Core.Notes;
 using PersonalAssistant.Core.Shopping;
@@ -22,6 +23,7 @@ using PersonalAssistant.Infrastructure.Claude;
 using PersonalAssistant.Infrastructure.Deadlines;
 using PersonalAssistant.Infrastructure.Emails;
 using PersonalAssistant.Infrastructure.Persistence;
+using PersonalAssistant.Infrastructure.PersonalCalendars;
 using PersonalAssistant.Infrastructure.Users;
 using PersonalAssistant.Infrastructure.WhatsApp;
 using PersonalAssistant.Infrastructure.WorkSchedules;
@@ -95,6 +97,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<CachedCalendarFeed>();
         services.AddTransient<IWorkScheduleProvider, CalendarFeedWorkScheduleProvider>();
         services.AddTransient<IDeadlineProvider, CalendarFeedDeadlineProvider>();
+        services.AddTransient<IPersonalCalendarProvider, CalendarFeedPersonalCalendarProvider>();
         services.AddHttpClient<IAssistantClient, ClaudeClient>();
         services.AddHttpClient<IMessageSender, WhatsAppClient>();
         services.AddHttpClient<IMediaDownloader, WhatsAppMediaClient>(client =>

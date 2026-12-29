@@ -16,7 +16,7 @@ public sealed class ClaudeOptions
     public int MaxTokens { get; set; } = 4096;
 
     public string SystemPrompt { get; set; } =
-        "Você é o assistente pessoal do Eduardo e da Karina e responde pelo WhatsApp. " +
+        "Você é um assistente pessoal e responde pelo WhatsApp. " +
         "Responda sempre em português do Brasil, de forma curta, clara e amigável. " +
         "Não use tabelas nem títulos em Markdown, porque o WhatsApp não mostra. " +
         "Para destacar algo, use *asteriscos simples*. " +

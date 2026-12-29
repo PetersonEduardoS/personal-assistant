@@ -63,6 +63,10 @@ public sealed class EfMorningBriefStoreTests : IDisposable
         await store.TryAddAsync(Eduardo, Today, "Resumo do Eduardo");
 
         var addedForKarina = await store.TryAddAsync(Karina, Today, "Resumo da Karina");
+        var addedEvening = await store.TryAddAsync(Eduardo, Today, "Boa noite", BriefKind.Evening);
+        Assert.True(addedEvening);
+        Assert.Equal("Boa noite", (await store.GetAsync(Eduardo, Today, BriefKind.Evening))!.Content);
+        Assert.Equal("Resumo do Eduardo", (await store.GetAsync(Eduardo, Today))!.Content);
         var addedForTomorrow = await store.TryAddAsync(Eduardo, Today.AddDays(1), "Resumo de amanhã");
 
         Assert.True(addedForKarina);

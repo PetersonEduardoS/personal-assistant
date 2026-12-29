@@ -1,7 +1,9 @@
+using PersonalAssistant.Core.MorningBriefs;
+
 namespace PersonalAssistant.Infrastructure.Persistence;
 
 /// <summary>
-/// A stored morning brief. The pair phone number and date is unique.
+/// A stored morning brief. The phone number, date and kind together are unique.
 /// </summary>
 public sealed class MorningBriefEntry
 {
@@ -10,9 +12,11 @@ public sealed class MorningBriefEntry
     public string PhoneNumber { get; set; } = string.Empty;
 
     /// <summary>
-    /// The day of the brief in Dublin time.
+    /// The day the brief is sent, in Dublin time.
     /// </summary>
     public DateOnly Date { get; set; }
+
+    public BriefKind Kind { get; set; }
 
     public string Content { get; set; } = string.Empty;
 

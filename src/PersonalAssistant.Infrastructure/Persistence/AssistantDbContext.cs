@@ -124,7 +124,7 @@ public sealed class AssistantDbContext(DbContextOptions<AssistantDbContext> opti
             entity.Property(brief => brief.PhoneNumber).HasMaxLength(32).IsRequired();
             entity.Property(brief => brief.Content).IsRequired();
 
-            entity.HasIndex(brief => new { brief.PhoneNumber, brief.Date }).IsUnique();
+            entity.HasIndex(brief => new { brief.PhoneNumber, brief.Date, brief.Kind }).IsUnique();
         });
     }
 }

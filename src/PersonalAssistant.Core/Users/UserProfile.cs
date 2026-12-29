@@ -35,6 +35,18 @@ public sealed class UserProfile
     /// <summary>Daily brief time in Dublin. Null disables automatic briefs for this user.</summary>
     public TimeOnly? MorningBriefTime { get; set; }
 
+    /// <summary>
+    /// Time in Dublin of the evening message about the next day. Null disables it.
+    /// Turning the daily brief off in the chat stops this message too.
+    /// </summary>
+    public TimeOnly? EveningBriefTime { get; set; }
+
+    /// <summary>
+    /// Published iCalendar links of the user's own calendars, such as Apple Calendar.
+    /// They are secrets: anyone with a link can see that calendar.
+    /// </summary>
+    public string[] PersonalCalendarUrls { get; set; } = [];
+
     /// <summary>Private JSON file with the work recipes to study; one of them closes each morning brief.</summary>
     public string? RecipesFilePath { get; set; }
 

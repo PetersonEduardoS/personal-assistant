@@ -8,11 +8,13 @@ public sealed class EfMorningBriefStore(AssistantDbContext context, TimeProvider
     public async Task<MorningBrief?> GetAsync(
         string phoneNumber,
         DateOnly date,
+        BriefKind kind = BriefKind.Morning,
         CancellationToken cancellationToken = default)
     {
         var entry = await context.MorningBriefs
             .AsNoTracking()
-            .SingleOrDefaultAsync(brief => brief.PhoneNumber == phoneNumber && brief.Date == date, cancellationToken);
+            .SingleOrDefaultAsync(
+                brief => brief.PhoneNumber == phoneNumber && brief.Date == date && brief.Kind == kind, cancellationToken);
 
         if (entry is null)
         {
@@ -28,10 +30,11 @@ public sealed class EfMorningBriefStore(AssistantDbContext context, TimeProvider
         string phoneNumber,
         DateOnly date,
         string content,
+        BriefKind kind = BriefKind.Morning,
         CancellationToken cancellationToken = default)
     {
         var alreadyStored = await context.MorningBriefs
-            .AnyAsync(brief => brief.PhoneNumber == phoneNumber && brief.Date == date, cancellationToken);
+            .AnyAsync(brief => brief.PhoneNumber == phoneNumber && brief.Date == date && brief.Kind == kind, cancellationToken);
 
         if (alreadyStored)
         {
@@ -42,6 +45,7 @@ public sealed class EfMorningBriefStore(AssistantDbContext context, TimeProvider
         {
             PhoneNumber = phoneNumber,
             Date = date,
+            Kind = kind,
             Content = content,
             CreatedAtUtc = timeProvider.GetUtcNow().UtcDateTime
         });
@@ -64,13 +68,15 @@ public sealed class EfMorningBriefStore(AssistantDbContext context, TimeProvider
     public async Task<bool> TryMarkDeliveredAsync(
         string phoneNumber,
         DateOnly date,
+        BriefKind kind = BriefKind.Morning,
         CancellationToken cancellationToken = default)
     {
         DateTime? deliveredAtUtc = timeProvider.GetUtcNow().UtcDateTime;
 
         // A single UPDATE that only changes an undelivered brief, so only one caller can win.
         var updatedRows = await context.MorningBriefs
-            .Where(brief => brief.PhoneNumber == phoneNumber && brief.Date == date && brief.DeliveredAtUtc == null)
+            .Where(brief => brief.PhoneNumber == phoneNumber && brief.Date == date && brief.Kind == kind
+                && brief.DeliveredAtUtc == null)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(brief => brief.DeliveredAtUtc, deliveredAtUtc),
                 cancellationToken);

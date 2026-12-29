@@ -9,10 +9,11 @@ public sealed class CalendarFeedClient(HttpClient httpClient)
 
     public async Task<IReadOnlyList<CalendarEvent>> GetEventsAsync(string url, CancellationToken cancellationToken = default)
     {
-        var calendar = await httpClient.GetStringAsync(ToHttps(url), cancellationToken);
-
-        return CalendarFeedReader.Read(calendar);
+        return CalendarFeedReader.Read(await GetTextAsync(url, cancellationToken));
     }
+
+    public Task<string> GetTextAsync(string url, CancellationToken cancellationToken = default) =>
+        httpClient.GetStringAsync(ToHttps(url), cancellationToken);
 
     private static string ToHttps(string url) =>
         url.StartsWith(WebcalScheme, StringComparison.OrdinalIgnoreCase)

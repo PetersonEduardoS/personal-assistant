@@ -121,6 +121,9 @@ namespace PersonalAssistant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DeliveredAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -128,7 +131,7 @@ namespace PersonalAssistant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PhoneNumber", "Date")
+                    b.HasIndex("PhoneNumber", "Date", "Kind")
                         .IsUnique();
 
                     b.ToTable("MorningBriefs", (string)null);

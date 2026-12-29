@@ -249,6 +249,19 @@ public class IncomingMessageProcessorTests
     }
 
     [Fact]
+    public async Task ProcessAsync_DeliversTheEveningBrief_AndDropsTheMorningOneThatWasNeverOpened()
+    {
+        var date = DateOnly.FromDateTime(Now.DateTime);
+        await _briefs.TryAddAsync(Eduardo, date, "Bom dia!");
+        await _briefs.TryAddAsync(Eduardo, date, "Boa noite!", BriefKind.Evening);
+        var processor = CreateProcessor(new FakeAssistantClient("Oi!"));
+
+        Assert.Equal(MessageProcessingResult.BriefDelivered, await processor.ProcessAsync(Message));
+        Assert.Equal(MessageProcessingResult.Replied, await processor.ProcessAsync(Message with { MessageId = "wamid.NEXT" }));
+        Assert.Equal(["Boa noite!", "Oi!"], _sender.SentMessages.Select(sent => sent.Text));
+    }
+
+    [Fact]
     public async Task ProcessAsync_DeliversTodaysBriefAndNextMessageCanDiscussIt()
     {
         var date = DateOnly.FromDateTime(Now.DateTime);
@@ -357,7 +370,7 @@ public class IncomingMessageProcessorTests
             new MorningBriefDelivery(_briefs, _sender, _store, new MorningBriefDeliveryGate()),
             dublin,
             new AssistantToolFactory(new FakeAppointmentStore(), new FakeWorkScheduleProvider(), new FakeDeadlineProvider(),
-                clock, dublin, new FakeNoteStore(), new FakeEmailInbox(), new FakeMorningBriefPreferenceStore(), new FakeShoppingListStore(), TestHousehold.Notifier(), new FakeReceiptStore()),
+                clock, dublin, new FakeNoteStore(), new FakeEmailInbox(), new FakeMorningBriefPreferenceStore(), new FakeShoppingListStore(), TestHousehold.Notifier(), new FakeReceiptStore(), new FakePersonalCalendar()),
             _media);
     }
 }

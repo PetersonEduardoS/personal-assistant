@@ -70,7 +70,7 @@ public sealed class IncomingMessageProcessor(
         }
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeZone).DateTime);
-        if (await briefDelivery.TryDeliverAsync(message.From, today, cancellationToken))
+        if (await briefDelivery.TryDeliverLatestAsync(message.From, today, cancellationToken))
             return MessageProcessingResult.BriefDelivered;
 
         if (message.Kind == IncomingMessageKind.Unsupported)

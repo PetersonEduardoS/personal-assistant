@@ -195,6 +195,38 @@ public class MorningBriefSchedulerTests
         Assert.Equal(1, fixture.Sender.Templates);
     }
 
+    [Theory]
+    [InlineData("2026-11-05T20:59:00Z", MorningBriefResult.NotDue)]
+    [InlineData("2026-11-05T21:00:00Z", MorningBriefResult.TemplateSent)]
+    [InlineData("2026-11-05T22:00:00Z", MorningBriefResult.NotDue)]
+    public async Task RunEveningAsync_SendsOnce_NamingTheNextDay(string timestamp, MorningBriefResult expected)
+    {
+        var fixture = new Fixture(DateTimeOffset.Parse(timestamp));
+        fixture.User.EveningBriefTime = new(21, 0);
+        fixture.Sender.ExpectedTemplate = "evening_brief_ready";
+
+        Assert.Equal(expected, await fixture.Scheduler.RunEveningAsync(fixture.User));
+
+        if (expected == MorningBriefResult.TemplateSent)
+        {
+            Assert.Equal(new[] { "Eduardo", "sexta, 6 de novembro" }, fixture.Sender.BodyParameters);
+            Assert.Equal(new DateOnly(2026, 11, 5), fixture.Store.Brief!.Date);
+            Assert.Equal(MorningBriefResult.AlreadyPrepared, await fixture.Scheduler.RunEveningAsync(fixture.User));
+        }
+    }
+
+    [Fact]
+    public async Task RunEveningAsync_DoesNothing_WithoutATime_OrWhenTurnedOffInTheChat()
+    {
+        var fixture = new Fixture(DateTimeOffset.Parse("2026-11-05T21:00:00Z"));
+        Assert.Equal(MorningBriefResult.NotDue, await fixture.Scheduler.RunEveningAsync(fixture.User));
+
+        fixture.User.EveningBriefTime = new(21, 0);
+        fixture.Preferences.Preferences[fixture.User.PhoneNumber] = MorningBriefPreference.Off;
+        Assert.Equal(MorningBriefResult.NotDue, await fixture.Scheduler.RunEveningAsync(fixture.User));
+        Assert.Empty(fixture.Assistant.ReceivedRequests);
+    }
+
     [Fact]
     public async Task RunAsync_FillsApprovedTemplateFieldsWithUserAndLocalDate()
     {
@@ -223,7 +255,7 @@ public class MorningBriefSchedulerTests
         }
         public MorningBriefScheduler CreateScheduler() => new(
             new MorningBriefWriter(Assistant, new FakeUserContextProvider(), new FakeDeadlineProvider(), Appointments,
-                new FakeEmailInbox(), new FixedTimeProvider(Now), new FakeShoppingListStore(), new FakeRecipeSource()), new Schedules(), Store,
+                new FakeEmailInbox(), new FixedTimeProvider(Now), new FakeShoppingListStore(), new FakeRecipeSource(), new FakePersonalCalendar()), new Schedules(), Store,
             Conversations, Sender, new FixedTimeProvider(Now), TimeZoneInfo.FindSystemTimeZoneById("Europe/Dublin"), new Routines(Routine),
             new MorningBriefDelivery(Store, Sender, Conversations, new MorningBriefDeliveryGate()), Appointments, Preferences);
     }
@@ -243,15 +275,17 @@ public class MorningBriefSchedulerTests
     private sealed class Store : IMorningBriefStore
     {
         public MorningBrief? Brief { get; private set; }
+        public BriefKind Kind { get; private set; }
         public bool RejectInsert { get; set; }
-        public Task<MorningBrief?> GetAsync(string phoneNumber, DateOnly date, CancellationToken cancellationToken = default) => Task.FromResult(Brief);
-        public Task<bool> TryAddAsync(string phoneNumber, DateOnly date, string content, CancellationToken cancellationToken = default)
+        public Task<MorningBrief?> GetAsync(string phoneNumber, DateOnly date, BriefKind kind = BriefKind.Morning, CancellationToken cancellationToken = default) => Task.FromResult(kind == Kind ? Brief : null);
+        public Task<bool> TryAddAsync(string phoneNumber, DateOnly date, string content, BriefKind kind = BriefKind.Morning, CancellationToken cancellationToken = default)
         {
             if (RejectInsert || Brief is not null) return Task.FromResult(false);
+            Kind = kind;
             Brief = new(phoneNumber, date, content, null);
             return Task.FromResult(true);
         }
-        public Task<bool> TryMarkDeliveredAsync(string phoneNumber, DateOnly date, CancellationToken cancellationToken = default)
+        public Task<bool> TryMarkDeliveredAsync(string phoneNumber, DateOnly date, BriefKind kind = BriefKind.Morning, CancellationToken cancellationToken = default)
         {
             Brief = Brief! with { DeliveredAt = DateTimeOffset.UtcNow };
             return Task.FromResult(true);
@@ -264,6 +298,7 @@ public class MorningBriefSchedulerTests
         public int Templates { get; private set; }
         public IReadOnlyList<string>? BodyParameters { get; private set; }
         public bool Fail { get; set; }
+        public string ExpectedTemplate { get; set; } = "morning_brief_ready";
         public Task SendTextAsync(string recipient, string text, CancellationToken cancellationToken = default)
         {
             Texts++;
@@ -272,7 +307,7 @@ public class MorningBriefSchedulerTests
         public Task SendTemplateAsync(string recipient, string templateName, string languageCode,
             IReadOnlyList<string>? bodyParameters = null, CancellationToken cancellationToken = default)
         {
-            Assert.Equal("morning_brief_ready", templateName);
+            Assert.Equal(ExpectedTemplate, templateName);
             Assert.Equal("pt_BR", languageCode);
             Assert.NotNull(bodyParameters);
             Assert.Equal(2, bodyParameters.Count);

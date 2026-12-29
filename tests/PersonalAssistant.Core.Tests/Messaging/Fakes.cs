@@ -15,15 +15,15 @@ namespace PersonalAssistant.Core.Tests.Messaging;
 
 internal sealed class FakeMorningBriefStore : IMorningBriefStore
 {
-    public Dictionary<(string Phone, DateOnly Date), MorningBrief> Briefs { get; } = [];
-    public Task<MorningBrief?> GetAsync(string phoneNumber, DateOnly date, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Briefs.GetValueOrDefault((phoneNumber, date)));
-    public Task<bool> TryAddAsync(string phoneNumber, DateOnly date, string content, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Briefs.TryAdd((phoneNumber, date), new(phoneNumber, date, content, null)));
-    public Task<bool> TryMarkDeliveredAsync(string phoneNumber, DateOnly date, CancellationToken cancellationToken = default)
+    public Dictionary<(string Phone, DateOnly Date, BriefKind Kind), MorningBrief> Briefs { get; } = [];
+    public Task<MorningBrief?> GetAsync(string phoneNumber, DateOnly date, BriefKind kind = BriefKind.Morning, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Briefs.GetValueOrDefault((phoneNumber, date, kind)));
+    public Task<bool> TryAddAsync(string phoneNumber, DateOnly date, string content, BriefKind kind = BriefKind.Morning, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Briefs.TryAdd((phoneNumber, date, kind), new(phoneNumber, date, content, null)));
+    public Task<bool> TryMarkDeliveredAsync(string phoneNumber, DateOnly date, BriefKind kind = BriefKind.Morning, CancellationToken cancellationToken = default)
     {
-        if (!Briefs.TryGetValue((phoneNumber, date), out var brief) || brief.IsDelivered) return Task.FromResult(false);
-        Briefs[(phoneNumber, date)] = brief with { DeliveredAt = DateTimeOffset.UtcNow };
+        if (!Briefs.TryGetValue((phoneNumber, date, kind), out var brief) || brief.IsDelivered) return Task.FromResult(false);
+        Briefs[(phoneNumber, date, kind)] = brief with { DeliveredAt = DateTimeOffset.UtcNow };
         return Task.FromResult(true);
     }
 }
@@ -142,6 +142,17 @@ internal sealed class FakeUserContextProvider(string? context = null) : IUserCon
 internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => now;
+}
+
+internal sealed class FakePersonalCalendar(params PersonalAssistant.Core.PersonalCalendars.PersonalEvent[] events)
+    : PersonalAssistant.Core.PersonalCalendars.IPersonalCalendarProvider
+{
+    public bool Fails { get; set; }
+
+    public Task<IReadOnlyList<PersonalAssistant.Core.PersonalCalendars.PersonalEvent>?> GetEventsAsync(
+        UserProfile user, DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PersonalAssistant.Core.PersonalCalendars.PersonalEvent>?>(
+            Fails ? null : events.Where(item => item.Date >= fromDate && item.Date <= toDate).ToList());
 }
 
 internal sealed class FakeDeadlineProvider(UpcomingDeadlines? deadlines = null) : IDeadlineProvider

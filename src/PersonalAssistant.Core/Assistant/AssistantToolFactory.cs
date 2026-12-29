@@ -3,6 +3,7 @@ using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
 using PersonalAssistant.Core.MorningBriefs;
 using PersonalAssistant.Core.Notes;
+using PersonalAssistant.Core.PersonalCalendars;
 using PersonalAssistant.Core.Shopping;
 using PersonalAssistant.Core.Users;
 using PersonalAssistant.Core.WorkSchedules;
@@ -24,7 +25,8 @@ public sealed class AssistantToolFactory(
     IMorningBriefPreferenceStore briefPreferences,
     IShoppingListStore shopping,
     HouseholdNotifier household,
-    IReceiptStore receipts)
+    IReceiptStore receipts,
+    IPersonalCalendarProvider personalCalendars)
 {
     public IReadOnlyList<IAssistantTool> CreateFor(UserProfile user)
     {
@@ -46,6 +48,12 @@ public sealed class AssistantToolFactory(
         {
             tools.Add(new ListEmailsTool(emails, user, clock, timeZone));
             tools.Add(new ReadEmailTool(emails, user, timeZone));
+        }
+
+        // Only users with a published calendar get the calendar tool.
+        if (user.PersonalCalendarUrls.Length > 0)
+        {
+            tools.Add(new ListCalendarEventsTool(personalCalendars, user, clock, timeZone));
         }
 
         // Only people who share a household get the shopping list.

@@ -18,22 +18,24 @@ public sealed class MorningBriefWorker(
             do
             {
                 // Every user: a time chosen in the chat is stored in the database, not in the settings.
-                foreach (var user in users.All)
+                foreach (var (user, kind) in users.All.SelectMany(user => Enum.GetValues<BriefKind>().Select(kind => (user, kind))))
                 {
                     try
                     {
                         await using var scope = scopeFactory.CreateAsyncScope();
                         var scheduler = scope.ServiceProvider.GetRequiredService<MorningBriefScheduler>();
-                        var result = await scheduler.RunAsync(user, stoppingToken);
+                        var result = kind == BriefKind.Evening
+                            ? await scheduler.RunEveningAsync(user, stoppingToken)
+                            : await scheduler.RunAsync(user, stoppingToken);
                         if (result is MorningBriefResult.TextSent or MorningBriefResult.TemplateSent)
-                            logger.LogInformation("Morning brief for {UserName}: {Result}", user.Name, result);
+                            logger.LogInformation("{Kind} brief for {UserName}: {Result}", kind, user.Name, result);
                     }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
                     catch (Exception exception)
                     {
                         logger.LogError(exception,
-                            "Morning brief failed for {UserName}. If already stored, it will not be sent again automatically; inspect the stored brief and Meta logs",
-                            user.Name);
+                            "{Kind} brief failed for {UserName}. If already stored, it will not be sent again automatically; inspect the stored brief and Meta logs",
+                            kind, user.Name);
                     }
                 }
             } while (await timer.WaitForNextTickAsync(stoppingToken));

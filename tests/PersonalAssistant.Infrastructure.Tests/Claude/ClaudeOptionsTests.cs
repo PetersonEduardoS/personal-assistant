@@ -15,6 +15,13 @@ public class ClaudeOptionsTests
         Assert.Contains("set_morning_brief_time", _prompt);
     }
 
+    [Fact]
+    public void DefaultPrompt_DoesNotTieTheAssistantToSpecificPeople()
+    {
+        Assert.DoesNotContain("Karina", _prompt);
+        Assert.DoesNotContain("assistente pessoal do Eduardo", _prompt);
+    }
+
     [Theory]
     [InlineData("trabalho")]
     [InlineData("estudo")]

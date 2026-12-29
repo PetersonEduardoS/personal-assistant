@@ -27,6 +27,60 @@ public class MorningBriefWriterTests
     // Friday, 6 November 2026, 07:30 in Dublin.
     private static readonly DateTimeOffset BriefTime = new(2026, 11, 6, 7, 30, 0, TimeSpan.Zero);
 
+    private static readonly UserProfile Ray = new()
+    {
+        PhoneNumber = "353800000003", Name = "Ray", PersonalCalendarUrls = ["webcal://example.com/secret"]
+    };
+
+    [Fact]
+    public async Task WriteAsync_ListsThePersonalCalendar_OnlyForUsersWhoHaveOne()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!");
+        var calendar = new FakePersonalCalendar(
+            new(Friday, null, null, "Feriado"), new(Friday, new(9, 0), new(10, 30), "Aula", "Sala 2"));
+
+        await CreateWriter(assistant, calendar: calendar).WriteAsync(Ray, Friday, WorkSchedule.NotConfigured);
+        await CreateWriter(assistant, calendar: calendar).WriteAsync(Eduardo, Friday, WorkSchedule.NotConfigured);
+
+        var withCalendar = assistant.ReceivedRequests[0].Conversation[0].Content;
+        Assert.Contains(MorningBriefWriter.CalendarHeader, withCalendar);
+        Assert.Contains("- dia todo: Feriado", withCalendar);
+        Assert.Contains("- 09:00 às 10:30: Aula (Sala 2)", withCalendar);
+        Assert.DoesNotContain(MorningBriefWriter.CalendarHeader, assistant.ReceivedRequests[1].Conversation[0].Content);
+    }
+
+    [Fact]
+    public async Task WriteAsync_SaysTheCalendarIsUnknown_InsteadOfFree_WhenItCannotBeRead()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!");
+
+        await CreateWriter(assistant, calendar: new FakePersonalCalendar { Fails = true })
+            .WriteAsync(Ray, Friday, WorkSchedule.NotConfigured);
+
+        Assert.Contains(MorningBriefWriter.UnknownCalendarLine, SingleInstruction(assistant));
+    }
+
+    [Fact]
+    public async Task WriteEveningAsync_IsAboutTomorrow()
+    {
+        var assistant = new FakeAssistantClient("Boa noite!");
+        var appointments = new FakeAppointmentStore();
+        await appointments.AddAsync(Ray.PhoneNumber, "Dentista", Friday, new TimeOnly(15, 0));
+        var calendar = new FakePersonalCalendar(
+            new(Friday.AddDays(-1), new(8, 0), null, "Ontem"), new(Friday, new(9, 0), null, "Aula"));
+
+        await CreateWriter(assistant, appointments: appointments, calendar: calendar)
+            .WriteEveningAsync(Ray, Friday, WorkSchedule.WithShifts([]));
+
+        var instruction = SingleInstruction(assistant);
+        Assert.Contains("dia de amanhã, sexta-feira, 6 de novembro de 2026", instruction);
+        Assert.Contains("Compromissos anotados para amanhã:", instruction);
+        Assert.Contains("- 15:00: Dentista", instruction);
+        Assert.Contains("- 09:00: Aula", instruction);
+        Assert.Contains("Nenhum turno de trabalho amanhã.", instruction);
+        Assert.DoesNotContain("Ontem", instruction);
+    }
+
     [Fact]
     public async Task WriteAsync_IncludesTheSharedAppointments_BookedByThePartner()
     {
@@ -169,7 +223,7 @@ public class MorningBriefWriterTests
         Assert.Contains("sexta-feira, 6 de novembro de 2026", instruction);
         Assert.Contains("Eduardo", instruction);
         Assert.Contains("Dublin", instruction);
-        Assert.Contains("manhã, tarde e noite", instruction);
+        Assert.Contains("em uma linha só", instruction);
         Assert.Contains("janelas livres", instruction);
         Assert.Contains("treinar", instruction);
         Assert.Contains("Comece com um bom dia", instruction);
@@ -392,7 +446,8 @@ public class MorningBriefWriterTests
         FakeAppointmentStore? appointments = null,
         FakeEmailInbox? emails = null,
         FakeShoppingListStore? shopping = null,
-        FakeRecipeSource? recipes = null) =>
+        FakeRecipeSource? recipes = null,
+        FakePersonalCalendar? calendar = null) =>
         new(
             assistant,
             new FakeUserContextProvider(userContext),
@@ -401,5 +456,6 @@ public class MorningBriefWriterTests
             emails ?? new FakeEmailInbox(),
             new FixedTimeProvider(BriefTime),
             shopping ?? new FakeShoppingListStore(),
-            recipes ?? new FakeRecipeSource());
+            recipes ?? new FakeRecipeSource(),
+            calendar ?? new FakePersonalCalendar());
 }

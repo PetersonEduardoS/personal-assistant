@@ -187,6 +187,20 @@ logs to investigate. `TextSent` means the API accepted the text, not a WhatsApp
 read or delivery receipt. Generation failures before saving can retry on the next
 minute, within the catch-up window. No database migration is needed for scheduling.
 
+### Evening brief
+
+Set `Users__0__EveningBriefTime` (for example `21:00`) to also send a short message about the next day.
+Outside the 24-hour window it uses the template `evening_brief_ready` in `pt_BR`, with the same two parameters as
+`morning_brief_ready` (name and date, here the next day); it must be approved in the WhatsApp account.
+Turning the daily brief off in the chat stops both messages; the evening time can only be changed in the settings.
+A morning brief that was never opened is not sent after the evening brief of the same day exists.
+
+### Apple Calendar
+
+Set `Users__0__PersonalCalendarUrls__0` (`__1`, `__2`... for more calendars) to the `webcal://` link of an iCloud
+calendar with **Public Calendar** turned on. The link is a secret: anyone who has it can read that calendar.
+The assistant only reads it. Events go into both briefs and can be asked about in the chat.
+
 ### Routine-based timing
 
 As an alternative to a fixed time, set `Users__0__MorningBriefRoutineFilePath`

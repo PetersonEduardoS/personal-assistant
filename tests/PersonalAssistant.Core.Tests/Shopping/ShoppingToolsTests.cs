@@ -170,7 +170,7 @@ public class ShoppingToolsTests
         new FakeEmailInbox(),
         new FakeMorningBriefPreferenceStore(),
         _store,
-        TestHousehold.Notifier(), new FakeReceiptStore());
+        TestHousehold.Notifier(), new FakeReceiptStore(), new FakePersonalCalendar());
 
     private async Task<string> Run(UserProfile user, string name, string input)
     {
