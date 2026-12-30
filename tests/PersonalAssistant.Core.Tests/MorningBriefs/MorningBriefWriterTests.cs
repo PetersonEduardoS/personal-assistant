@@ -2,9 +2,11 @@ using PersonalAssistant.Core.Appointments;
 using PersonalAssistant.Core.Assistant;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
+using PersonalAssistant.Core.Events;
 using PersonalAssistant.Core.MorningBriefs;
 using PersonalAssistant.Core.Recipes;
 using PersonalAssistant.Core.Tests.Recipes;
+using PersonalAssistant.Core.Tests.Events;
 using PersonalAssistant.Core.Tests.Messaging;
 using PersonalAssistant.Core.Users;
 using PersonalAssistant.Core.WorkSchedules;
@@ -169,7 +171,8 @@ public class MorningBriefWriterTests
         Assert.Contains("sexta-feira, 6 de novembro de 2026", instruction);
         Assert.Contains("Eduardo", instruction);
         Assert.Contains("Dublin", instruction);
-        Assert.Contains("manhã, tarde e noite", instruction);
+        Assert.Contains("O tempo em Dublin hoje em uma linha só", instruction);
+        Assert.DoesNotContain("manhã, tarde e noite", instruction);
         Assert.Contains("janelas livres", instruction);
         Assert.Contains("treinar", instruction);
         Assert.Contains("Comece com um bom dia", instruction);
@@ -257,6 +260,93 @@ public class MorningBriefWriterTests
 
         Assert.Equal("Bom dia!\n\n" + DailyRecipe.Format(recipe), brief);
         Assert.DoesNotContain("Cherry Sour", SingleInstruction(assistant));
+    }
+
+    private static readonly UserProfile EduardoNearWork = new()
+    {
+        PhoneNumber = "353800000001",
+        Name = "Eduardo",
+        ShowEventsNearWork = true
+    };
+
+    private static readonly WorkSchedule BarShift =
+        WorkSchedule.WithShifts([new WorkShift(new TimeOnly(17, 0), new TimeOnly(23, 0), "Bar")]);
+
+    [Fact]
+    public async Task WriteAsync_ListsTheEventsNearWork_OnAShiftDay()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!");
+        var events = new FakeNearbyEventProvider(NearbyEvents.WithEvents(
+        [
+            new NearbyEvent("Westlife", "3Arena", new TimeOnly(19, 30)),
+            new NearbyEvent("Mrs. Doubtfire", "Bord Gáis Energy Theatre", null)
+        ]));
+
+        await CreateWriter(assistant, events: events).WriteAsync(EduardoNearWork, Friday, BarShift);
+
+        var instruction = SingleInstruction(assistant);
+        Assert.Equal(new[] { Friday }, events.RequestedDates);
+        Assert.Contains(MorningBriefWriter.EventsHeader, instruction);
+        Assert.Contains("- 19:30: Westlife (3Arena)", instruction);
+        Assert.Contains("- horário a confirmar: Mrs. Doubtfire (Bord Gáis Energy Theatre)", instruction);
+        Assert.Contains("movimento extra", instruction);
+    }
+
+    [Fact]
+    public async Task WriteAsync_DoesNotLookForEvents_OnADayOff()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!");
+        var events = new FakeNearbyEventProvider();
+
+        await CreateWriter(assistant, events: events).WriteAsync(EduardoNearWork, Friday, WorkSchedule.WithShifts([]));
+
+        Assert.Empty(events.RequestedDates);
+        Assert.DoesNotContain(MorningBriefWriter.EventsHeader, SingleInstruction(assistant));
+    }
+
+    [Fact]
+    public async Task WriteAsync_DoesNotLookForEvents_WhenTheShiftsAreUnknown()
+    {
+        var events = new FakeNearbyEventProvider();
+
+        await CreateWriter(new FakeAssistantClient("Bom dia!"), events: events)
+            .WriteAsync(EduardoNearWork, Friday, WorkSchedule.Unavailable);
+
+        Assert.Empty(events.RequestedDates);
+    }
+
+    [Fact]
+    public async Task WriteAsync_DoesNotLookForEvents_ForUsersWithoutTheSetting()
+    {
+        var events = new FakeNearbyEventProvider();
+
+        await CreateWriter(new FakeAssistantClient("Bom dia!"), events: events).WriteAsync(Eduardo, Friday, BarShift);
+
+        Assert.Empty(events.RequestedDates);
+    }
+
+    [Fact]
+    public async Task WriteAsync_LeavesTheEventsOut_WhenThereAreNone()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!");
+
+        await CreateWriter(assistant, events: new FakeNearbyEventProvider(NearbyEvents.WithEvents([])))
+            .WriteAsync(EduardoNearWork, Friday, BarShift);
+
+        var instruction = SingleInstruction(assistant);
+        Assert.DoesNotContain(MorningBriefWriter.EventsHeader, instruction);
+        Assert.DoesNotContain("movimento extra", instruction);
+    }
+
+    [Fact]
+    public async Task WriteAsync_WarnsInOneLine_WhenTheEventsAreUnavailable()
+    {
+        var assistant = new FakeAssistantClient("Bom dia!");
+
+        await CreateWriter(assistant, events: new FakeNearbyEventProvider(NearbyEvents.Unavailable))
+            .WriteAsync(EduardoNearWork, Friday, BarShift);
+
+        Assert.Contains(MorningBriefWriter.UnknownEventsLine, SingleInstruction(assistant));
     }
 
     private static string SingleInstruction(FakeAssistantClient assistant)
@@ -392,7 +482,8 @@ public class MorningBriefWriterTests
         FakeAppointmentStore? appointments = null,
         FakeEmailInbox? emails = null,
         FakeShoppingListStore? shopping = null,
-        FakeRecipeSource? recipes = null) =>
+        FakeRecipeSource? recipes = null,
+        FakeNearbyEventProvider? events = null) =>
         new(
             assistant,
             new FakeUserContextProvider(userContext),
@@ -401,5 +492,6 @@ public class MorningBriefWriterTests
             emails ?? new FakeEmailInbox(),
             new FixedTimeProvider(BriefTime),
             shopping ?? new FakeShoppingListStore(),
-            recipes ?? new FakeRecipeSource());
+            recipes ?? new FakeRecipeSource(),
+            events ?? new FakeNearbyEventProvider());
 }

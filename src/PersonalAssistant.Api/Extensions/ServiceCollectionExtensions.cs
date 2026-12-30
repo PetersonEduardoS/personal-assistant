@@ -8,6 +8,7 @@ using PersonalAssistant.Core.Assistant;
 using PersonalAssistant.Core.Conversations;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
+using PersonalAssistant.Core.Events;
 using PersonalAssistant.Core.Media;
 using PersonalAssistant.Core.Messaging;
 using PersonalAssistant.Core.MorningBriefs;
@@ -21,6 +22,7 @@ using PersonalAssistant.Infrastructure.Calendars;
 using PersonalAssistant.Infrastructure.Claude;
 using PersonalAssistant.Infrastructure.Deadlines;
 using PersonalAssistant.Infrastructure.Emails;
+using PersonalAssistant.Infrastructure.Events;
 using PersonalAssistant.Infrastructure.Persistence;
 using PersonalAssistant.Infrastructure.Users;
 using PersonalAssistant.Infrastructure.WhatsApp;
@@ -42,6 +44,8 @@ public static class ServiceCollectionExtensions
         services.Configure<ClaudeOptions>(configuration.GetSection(ClaudeOptions.SectionName));
         services.AddSingleton(serviceProvider => serviceProvider.GetRequiredService<IOptions<WhatsAppOptions>>().Value);
         services.AddSingleton(serviceProvider => serviceProvider.GetRequiredService<IOptions<ClaudeOptions>>().Value);
+        services.Configure<NearbyEventsOptions>(configuration.GetSection(NearbyEventsOptions.SectionName));
+        services.AddSingleton(serviceProvider => serviceProvider.GetRequiredService<IOptions<NearbyEventsOptions>>().Value);
 
         // Storage (the migrator runs before the worker starts)
         services.AddDbContext<AssistantDbContext>(options =>
@@ -95,6 +99,9 @@ public static class ServiceCollectionExtensions
         services.AddTransient<CachedCalendarFeed>();
         services.AddTransient<IWorkScheduleProvider, CalendarFeedWorkScheduleProvider>();
         services.AddTransient<IDeadlineProvider, CalendarFeedDeadlineProvider>();
+
+        // Events near work: a private file gathered from the venues' official websites.
+        services.AddSingleton<INearbyEventProvider, JsonFileNearbyEventProvider>();
         services.AddHttpClient<IAssistantClient, ClaudeClient>();
         services.AddHttpClient<IMessageSender, WhatsAppClient>();
         services.AddHttpClient<IMediaDownloader, WhatsAppMediaClient>(client =>

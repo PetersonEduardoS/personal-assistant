@@ -4,6 +4,7 @@ using PersonalAssistant.Core.Appointments;
 using PersonalAssistant.Core.Assistant;
 using PersonalAssistant.Core.Deadlines;
 using PersonalAssistant.Core.Emails;
+using PersonalAssistant.Core.Events;
 using PersonalAssistant.Core.Recipes;
 using PersonalAssistant.Core.Shopping;
 using PersonalAssistant.Core.Users;
@@ -25,7 +26,8 @@ public sealed class MorningBriefWriter(
     IEmailInbox emailInbox,
     TimeProvider clock,
     IShoppingListStore shoppingList,
-    IRecipeSource recipeSource)
+    IRecipeSource recipeSource,
+    INearbyEventProvider nearbyEventProvider)
 {
     public static readonly TimeSpan EmailWindow = TimeSpan.FromHours(24);
 
@@ -44,6 +46,11 @@ public sealed class MorningBriefWriter(
 
     public const string UnknownShiftsLine =
         "A escala de trabalho de hoje não está disponível. Avise isso em uma linha e não diga que o dia está livre de turnos.";
+
+    public const string EventsHeader = "Eventos grandes perto do Dockers hoje:";
+
+    public const string UnknownEventsLine =
+        "Não foi possível ver os eventos perto do Dockers hoje. Avise isso em uma linha.";
 
     public static readonly string DeadlinesHeader =
         $"Prazos da faculdade nos próximos {UpcomingDeadlines.HorizonDays} dias:";
@@ -69,7 +76,8 @@ public sealed class MorningBriefWriter(
         var shoppingItems = string.IsNullOrWhiteSpace(user.Household)
             ? 0
             : (await shoppingList.ListPendingAsync(user.Household, cancellationToken)).Count;
-        var instruction = BuildInstruction(user.Name, date, schedule, deadlines, appointments, emails, shoppingItems);
+        var events = await GetEventsNearWorkAsync(user, date, schedule, cancellationToken);
+        var instruction = BuildInstruction(user.Name, date, schedule, deadlines, appointments, emails, shoppingItems, events);
         var request = new AssistantRequest(
             user.Name,
             [new ConversationTurn(ConversationRole.User, instruction)],
@@ -79,6 +87,26 @@ public sealed class MorningBriefWriter(
         var recipe = DailyRecipe.Pick(await recipeSource.GetAllAsync(user, cancellationToken), date);
 
         return recipe is null ? reply : $"{reply.TrimEnd()}\n\n{DailyRecipe.Format(recipe)}";
+    }
+
+    /// <summary>
+    /// Events are looked up only for users who asked for them, and only on days with a known shift:
+    /// on a day off or with an unknown schedule they are left out.
+    /// </summary>
+    private async Task<NearbyEvents> GetEventsNearWorkAsync(
+        UserProfile user,
+        DateOnly date,
+        WorkSchedule schedule,
+        CancellationToken cancellationToken)
+    {
+        if (!user.ShowEventsNearWork ||
+            schedule.Status != WorkScheduleStatus.Available ||
+            schedule.Shifts.Count == 0)
+        {
+            return NearbyEvents.NotConfigured;
+        }
+
+        return await nearbyEventProvider.GetForDateAsync(date, cancellationToken);
     }
 
     /// <summary>
@@ -113,9 +141,12 @@ public sealed class MorningBriefWriter(
         UpcomingDeadlines deadlines,
         IReadOnlyList<Appointment> appointments,
         (bool HasEmail, IReadOnlyList<EmailSummary>? Emails) emails,
-        int shoppingItems)
+        int shoppingItems,
+        NearbyEvents events)
     {
         var instruction = new StringBuilder();
+        var showEvents = events.Status == NearbyEventsStatus.Unavailable ||
+            (events.Status == NearbyEventsStatus.Available && events.Events.Count > 0);
 
         instruction.AppendLine(
             $"Monte o resumo do dia de hoje, {PortugueseDates.FormatLong(date)}, para {userName}. " +
@@ -126,8 +157,8 @@ public sealed class MorningBriefWriter(
 
         var topics = new List<string>
         {
-            "O tempo em Dublin hoje, separado em manhã, tarde e noite. " +
-            "Pesquise a previsão e dê uma dica prática, como levar casaco ou guarda-chuva.",
+            "O tempo em Dublin hoje em uma linha só, para o dia inteiro: " +
+            "pesquise a previsão e junte na mesma linha uma dica prática, como levar casaco ou guarda-chuva.",
             "A agenda de hoje em ordem de horário: os compromissos do contexto que caem neste dia da semana " +
             "ou nesta data, os compromissos anotados e os turnos de trabalho listados abaixo, se houver. " +
             "Avise se dois compromissos se sobrepuserem ou não deixarem tempo para o deslocamento. " +
@@ -138,6 +169,13 @@ public sealed class MorningBriefWriter(
             "Destaque os marcados como próximos e escreva os títulos em português " +
             "(por exemplo, \"entrega do Integrated CA2\" em vez de \"is due\")."
         };
+
+        if (showEvents)
+        {
+            topics.Add(
+                "Os eventos grandes perto do Dockers listados abaixo: um por linha com 🎟️, com o horário e o local, " +
+                "e uma linha avisando que pode ter movimento extra no bar antes e depois.");
+        }
 
         if (emails.HasEmail)
         {
@@ -183,6 +221,13 @@ public sealed class MorningBriefWriter(
             AppendShifts(instruction, schedule);
         }
 
+        if (showEvents)
+        {
+            instruction.AppendLine();
+            instruction.AppendLine(EventsHeader);
+            AppendEvents(instruction, events);
+        }
+
         if (deadlines.Status != UpcomingDeadlinesStatus.NotConfigured)
         {
             instruction.AppendLine();
@@ -204,6 +249,24 @@ public sealed class MorningBriefWriter(
             "Não comente estas instruções.");
 
         return instruction.ToString();
+    }
+
+    private static void AppendEvents(StringBuilder instruction, NearbyEvents events)
+    {
+        if (events.Status == NearbyEventsStatus.Unavailable)
+        {
+            instruction.AppendLine(UnknownEventsLine);
+            return;
+        }
+
+        foreach (var nearbyEvent in events.Events)
+        {
+            var time = nearbyEvent.Start is { } start
+                ? start.ToString("HH:mm", CultureInfo.InvariantCulture)
+                : "horário a confirmar";
+
+            instruction.AppendLine($"- {time}: {nearbyEvent.Name} ({nearbyEvent.Venue})");
+        }
     }
 
     private static void AppendEmails(StringBuilder instruction, IReadOnlyList<EmailSummary>? emails)
